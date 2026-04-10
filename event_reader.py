@@ -3,13 +3,13 @@
 Fetches and parses an XML event log from a URL.
 Expects a <top> root element containing <event> child elements.
 """
-
+ 
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
-
-
+ 
+ 
 @dataclass
 class Event:
     event_id: int
@@ -19,7 +19,7 @@ class Event:
     description: str
     type: int
     event_class: int
-
+ 
     def __str__(self):
         return (
             f"[{self.event_id:>4}] {self.occurred}  "
@@ -27,24 +27,25 @@ class Event:
             f"Type: {self.type}  Class: {self.event_class}\n"
             f"        {self.description}"
         )
-
-
+ 
+ 
 def fetch_xml(url: str) -> str:
     """Fetch raw XML content from a URL."""
     with urllib.request.urlopen(url, timeout=10) as response:
         return response.read().decode("utf-8")
-
-
-def parse_events(xml_content: str) -> tuple[dict, list[Event]]:
+ 
+ 
+def parse_events(xml_content: str) -> tuple[dict, list[Event], int]:
     """
     Parse the XML string and return:
-      - metadata: attributes from the <top> element (e.g. version, mysql)
-      - events:   list of Event dataclass instances
+      - metadata:      attributes from the <top> element (e.g. version, mysql)
+      - events:        list of Event dataclass instances, sorted by event_id
+      - max_event_id:  the highest eventid value found
     """
     root = ET.fromstring(xml_content)
-
+ 
     metadata = dict(root.attrib)
-
+ 
     events = []
     for elem in root.findall("event"):
         occurred_str = elem.attrib.get("occurred", "")
@@ -54,7 +55,7 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event]]:
             occurred = datetime.strptime(occurred_str, "%Y-%m-%d %H:%M:%S")
         except ValueError:
             occurred = None
-
+ 
         event = Event(
             event_id=int(elem.attrib.get("eventid", 0)),
             desc_id=int(elem.attrib.get("descid", 0)),
@@ -65,32 +66,38 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event]]:
             event_class=int(elem.attrib.get("class", 0)),
         )
         events.append(event)
-
-    return metadata, events
-
-
+ 
+    events.sort(key=lambda e: e.event_id)
+ 
+    max_event_id = events[-1].event_id if events else 0
+ 
+    return metadata, events, max_event_id
+ 
+ 
 def main():
-    url = "http://your-server/path/to/events.xml"  # <-- replace with your URL
-
+    url = "http://10.3.0.20:8765/iv2/event"  # <-- replace with your URL
+ 
     print(f"Fetching XML from: {url}\n")
     try:
         xml_content = fetch_xml(url)
     except Exception as e:
         print(f"Failed to fetch URL: {e}")
         return
-
-    metadata, events = parse_events(xml_content)
-
+ 
+    metadata, events, max_event_id = parse_events(xml_content)
+ 
     print("=== Document Metadata ===")
     for key, value in metadata.items():
         print(f"  {key}: {value}")
-
+ 
     print(f"\n=== Events ({len(events)} total) ===\n")
     for event in events:
         print(event)
         print()
-
-
+ 
+    print(f"=== Highest Event ID: {max_event_id} ===")
+ 
+ 
 if __name__ == "__main__":
     main()
-    
+ 
