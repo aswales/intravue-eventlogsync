@@ -9,9 +9,6 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
 from time import sleep
-#import time
-
- 
  
 @dataclass
 class Event:
@@ -25,7 +22,7 @@ class Event:
  
     def __str__(self):
         return (
-            f"[{self.event_id:>4}] {self.occurred}  "
+            f"Event id: {self.event_id:>4} Occurred: {self.occurred}  "
             f"IP: {self.ip_address:<15}  "
             f"Type: {self.type}  Class: {self.event_class}\n"
             f"        {self.description}"
@@ -50,8 +47,10 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event], int, int]:
     metadata = dict(root.attrib)
  
     events = []
+
     mevnode = root.find("maxeventid")
     mevent_txt = mevnode.get("maxeventid")
+
     for elem in root.findall("event"):
         occurred_str = elem.attrib.get("occurred", "")
         # Strip trailing ".0" if present, then parse
