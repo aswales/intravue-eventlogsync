@@ -8,6 +8,9 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime
+from time import sleep
+#import time
+
  
  
 @dataclass
@@ -75,27 +78,37 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event], int]:
  
  
 def main():
-    url = "http://10.3.0.20:8765/iv2/event"  # <-- replace with your URL
- 
-    print(f"Fetching XML from: {url}\n")
-    try:
-        xml_content = fetch_xml(url)
-    except Exception as e:
-        print(f"Failed to fetch URL: {e}")
-        return
- 
-    metadata, events, max_event_id = parse_events(xml_content)
- 
-    print("=== Document Metadata ===")
-    for key, value in metadata.items():
-        print(f"  {key}: {value}")
- 
-    print(f"\n=== Events ({len(events)} total) ===\n")
-    for event in events:
-        print(event)
-        print()
- 
-    print(f"=== Highest Event ID: {max_event_id} ===")
+    eventid = 0
+    while True:
+        url = f"http://10.2.0.116:8765/iv2/event?count=1000&eventid={eventid}"
+    
+        print(f"Fetching XML from: {url}\n")
+        try:
+            xml_content = fetch_xml(url)
+        except Exception as e:
+            print(f"Failed to fetch URL: {e}")
+            return
+    
+        metadata, events, max_event_id = parse_events(xml_content)
+        if events:
+            pass
+        else:
+            pass
+    
+        print("=== Document Metadata ===")
+        for key, value in metadata.items():
+            print(f"  {key}: {value}")
+    
+        print(f"\n=== Events ({len(events)} total) ===\n")
+        for event in events:
+            print(event)
+            print()
+    
+        print(f"=== Highest Event ID: {max_event_id} ===")
+        if len(events) == 0:
+            sleep(5)
+        else:
+            eventid = max_event_id
  
  
 if __name__ == "__main__":
