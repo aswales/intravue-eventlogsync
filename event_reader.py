@@ -38,7 +38,7 @@ def fetch_xml(url: str) -> str:
         return response.read().decode("utf-8")
  
  
-def parse_events(xml_content: str) -> tuple[dict, list[Event], int]:
+def parse_events(xml_content: str) -> tuple[dict, list[Event], int, int]:
     """
     Parse the XML string and return:
       - metadata:      attributes from the <top> element (e.g. version, mysql)
@@ -50,6 +50,8 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event], int]:
     metadata = dict(root.attrib)
  
     events = []
+    mevnode = root.find("maxeventid")
+    mevent_txt = mevnode.get("maxeventid")
     for elem in root.findall("event"):
         occurred_str = elem.attrib.get("occurred", "")
         # Strip trailing ".0" if present, then parse
@@ -73,40 +75,49 @@ def parse_events(xml_content: str) -> tuple[dict, list[Event], int]:
     events.sort(key=lambda e: e.event_id)
  
     max_event_id = events[-1].event_id if events else 0
+    mevent = int(mevent_txt)
  
-    return metadata, events, max_event_id
+    return metadata, events, max_event_id, mevent
  
  
 def main():
-    eventid = 0
+    ip = '10.2.0.116'
+
+    # first find the current max eventid
+    # use count=0 since not interested in any events yet
+
+    url = f"http://{ip}:8765/iv2/event?count=0"
+
+    try:
+        xml_content = fetch_xml(url)
+    except Exception as e:
+        print(f"Failed to fetch URL: {e}")
+        return
+    metadata, events, max_event_id, mevent = parse_events(xml_content)
+
+    # now repeatedly chckif any new events and report them
+    # in this example we just print the event
+    # in a more refined example we would filter the events for significance and 
+    # generate a SMS report or similar if something needed attention
+
+    eventid = mevent
     while True:
-        url = f"http://10.2.0.116:8765/iv2/event?count=1000&eventid={eventid}"
+        url = f"http://{ip}:8765/iv2/event?count=1000&eventid={eventid}"
     
-        print(f"Fetching XML from: {url}\n")
         try:
             xml_content = fetch_xml(url)
         except Exception as e:
             print(f"Failed to fetch URL: {e}")
             return
     
-        metadata, events, max_event_id = parse_events(xml_content)
-        if events:
-            pass
-        else:
-            pass
-    
-        print("=== Document Metadata ===")
-        for key, value in metadata.items():
-            print(f"  {key}: {value}")
-    
-        print(f"\n=== Events ({len(events)} total) ===\n")
+        metadata, events, max_event_id, mevent = parse_events(xml_content)
+
         for event in events:
             print(event)
             print()
     
-        print(f"=== Highest Event ID: {max_event_id} ===")
         if len(events) == 0:
-            sleep(5)
+            sleep(30)
         else:
             eventid = max_event_id
  
